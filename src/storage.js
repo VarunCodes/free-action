@@ -1,6 +1,7 @@
 // What the sheet keeps in this browser's localStorage:
 //   sheet            the character, as cleanSheet() leaves it
 //   sheet-history    up to 6 earlier versions, newest first
+//   characters       the other characters, kept while one is open: [{ name, s }], s the sheet as JSON
 //   sheet-exported   when a backup was last downloaded or exported (milliseconds)
 //   roll-min         a display preference, read and written by main.js
 // Storage can be full or blocked (a private window, a browser setting), so no read or write here
@@ -73,6 +74,35 @@ export function snapshot(sheet, why, force = false) {
     list.unshift({ at: now, why, name: sheet.name, s: json });
     // If storage is full, drop the oldest versions until the rest fit.
     while (list.length && !writeKey('sheet-history', JSON.stringify(list.slice(0, HISTORY_SIZE)))) list.pop();
+}
+
+// The other characters kept in this browser, in the order they were put away.
+export function shelvedCharacters() {
+    try {
+        const list = JSON.parse(readKey('characters') || '[]');
+        return Array.isArray(list) ? list.filter(character => character && typeof character.s === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+// Puts the open character away and takes out the one at this place in the list (-1 for none).
+// Returns the character taken out (null for none), or undefined, changing nothing, if storage is full.
+export function putAwayAndTakeOut(openSheet, index) {
+    const list = shelvedCharacters();
+    const [taken] = index >= 0 ? list.splice(index, 1) : [];
+    list.push({ name: openSheet.name, s: JSON.stringify(openSheet) });
+    if (!writeKey('characters', JSON.stringify(list))) return undefined;
+    return taken ? readBackup(taken.s) || {} : null;
+}
+
+// Takes the character at this place out of the list for good, and returns it as a sheet (null if there is none).
+export function deleteShelvedCharacter(index) {
+    const list = shelvedCharacters();
+    const [removed] = list.splice(index, 1);
+    if (!removed) return null;
+    writeKey('characters', JSON.stringify(list));
+    return readBackup(removed.s) || { name: removed.name };
 }
 
 // When a backup was last downloaded or exported, or 0 for never.
