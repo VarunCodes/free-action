@@ -1,5 +1,5 @@
 // The roll bar along the bottom: the last roll's result, then the roll mode, the chat command to copy,
-// and (under "VTT format and custom roll") the chat format and a box for any dice.
+// and (under "VTT format and custom roll") the chat format, a box for any dice, and the roll log.
 import { chatCommand } from '../rolls.js';
 import { html, when } from '../html.js';
 
@@ -53,5 +53,19 @@ function rollOptions(sheet, roll, isOpen) {
                 <input id="custom-dice" placeholder="2d6+3" value="${roll.customDice}" aria-label="Custom dice">
                 <button data-action="roll-custom-dice">Roll</button>
             </div>
+            ${rollLogPanel(roll)}
         </details>`;
+}
+
+// The last rolls, newest first, with Copy all (oldest first, one a line, for pasting into a chat) and Clear.
+function rollLogPanel({ log, logCopied }) {
+    const lines = log.slice().reverse().map(line => html`<li>${line}</li>`);
+    return html`
+        <div class="rc">
+            <span class="sub" style="flex:1">Roll log (${log.length})</span>
+            <button data-action="copy-roll-log" ${when(!log.length, 'disabled')}>
+                ${logCopied ? 'Copied all' : 'Copy all'}</button>
+            <button data-action="clear-roll-log" ${when(!log.length, 'disabled')}>Clear</button>
+        </div>
+        ${when(log.length, () => html`<ol class="rlog" aria-label="Roll log" reversed>${lines}</ol>`)}`;
 }

@@ -3,11 +3,13 @@
 //   sheet-history    up to 6 earlier versions, newest first
 //   sheet-exported   when a backup was last downloaded or exported (milliseconds)
 //   roll-min         a display preference, read and written by main.js
+//   roll-log         the last rolls made on this device, as plain text (see rollLog)
 // Storage can be full or blocked (a private window, a browser setting), so no read or write here
 // ever throws: the sheet keeps working, it just isn't saved.
 import { cleanSheet } from './sheet.js';
 
 const HISTORY_SIZE = 6;
+const ROLL_LOG_SIZE = 50;
 const AUTOSAVE_EVERY = 30 * 60 * 1000;
 // How long the downloaded file's address stays valid, so the browser has time to start saving it.
 const DOWNLOAD_LINK_LIFETIME_MS = 1000;
@@ -73,6 +75,28 @@ export function snapshot(sheet, why, force = false) {
     list.unshift({ at: now, why, name: sheet.name, s: json });
     // If storage is full, drop the oldest versions until the rest fit.
     while (list.length && !writeKey('sheet-history', JSON.stringify(list.slice(0, HISTORY_SIZE)))) list.pop();
+}
+
+// The last rolls made on this device, oldest first, each as one line of plain text
+// ("Brakka: Athletics [14] + 6 = 20"). Kept apart from the sheet, so every character's rolls go in one log.
+export function rollLog() {
+    try {
+        const lines = JSON.parse(readKey('roll-log') || '[]');
+        return Array.isArray(lines) ? lines.filter(line => typeof line === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+// Adds a line, keeping only the newest ROLL_LOG_SIZE. Returns the log as it now is.
+export function addToRollLog(line) {
+    const lines = [...rollLog(), line].slice(-ROLL_LOG_SIZE);
+    writeKey('roll-log', JSON.stringify(lines));
+    return lines;
+}
+
+export function clearRollLog() {
+    writeKey('roll-log', '[]');
 }
 
 // When a backup was last downloaded or exported, or 0 for never.

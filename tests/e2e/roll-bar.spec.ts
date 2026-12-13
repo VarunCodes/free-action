@@ -88,6 +88,44 @@ test.describe('the plain result format, with the d20s rolling 14, then 3 and 20'
   });
 });
 
+test.describe('the roll log, with the d20s rolling 14 and then 3', () => {
+  // A d20 rolls 1 + floor(value × 20): 0.65 rolls 14 and 0.1 rolls 3.
+  test.use({ dice: [0.65, 0.1] });
+
+  test('lists each roll as plain text, newest first, keeps it after a reload, and clears', async ({ page }) => {
+    await roll(page, 'Athletics +6', '/r 1d20+6 # Athletics');
+    await roll(page, 'Strength check +3', '/r 1d20+3 # Strength check');
+    await openRollOptions(page);
+    const log = page.getByRole('list', { name: 'Roll log', exact: true }).getByRole('listitem');
+    const expected = ['Brakka: Strength check [3] + 3 = 6', 'Brakka: Athletics [14] + 6 = 20'];
+    await expect(log).toHaveText(expected);
+    await test.step('after a reload, the log is still there', async () => {
+      await page.reload();
+      await openRollOptions(page);
+      await expect(log).toHaveText(expected);
+    });
+    await test.step('Clear empties it, and Copy all goes off', async () => {
+      await button(page, 'Clear').click();
+      await expect(log).toHaveCount(0);
+      await expect(button(page, 'Copy all')).toBeDisabled();
+    });
+  });
+
+  test('Copy all copies the rolls oldest first, one a line', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can grant clipboard access here');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await roll(page, 'Athletics +6', '/r 1d20+6 # Athletics');
+    await roll(page, 'Strength check +3', '/r 1d20+3 # Strength check');
+    await openRollOptions(page);
+    await button(page, 'Copy all').click();
+    await expect(button(page, 'Copied all')).toBeVisible();
+    // The system clipboard may hand back Windows line endings, so they are read as plain newlines.
+    const copied = () => page.evaluate(() => navigator.clipboard.readText()).then(text => text.replace(/\r\n/g, '\n'));
+    await expect.poll(copied)
+      .toBe('Brakka: Athletics [14] + 6 = 20\nBrakka: Strength check [3] + 3 = 6');
+  });
+});
+
 test('a custom roll accepts dice and numbers, and refuses anything else', async ({ page }) => {
   await openRollOptions(page);
   const custom = page.getByLabel('Custom dice', { exact: true });

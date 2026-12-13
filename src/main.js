@@ -19,7 +19,7 @@ import { pageLayout } from './sections/page.js';
 import { createUi, forgetListPlaces } from './ui.js';
 import {
     rollCheck, rollSpellAttack, rollSpellEffect, rollWeaponAttack, rollWeaponDamage, spendHitDie,
-    rollCustomDice, copyLastRoll, setRollMode, toggleRollOptions,
+    rollCustomDice, copyLastRoll, setRollMode, toggleRollOptions, copyRollLog, clearLog,
 } from './actions/rolls.js';
 import { setClass, setSpecies } from './actions/character.js';
 import { fillGearFromLibrary } from './gearUpgrade.js';
@@ -334,6 +334,16 @@ const CLICK_ACTIONS = {
     'set-roll-mode': button => setRollMode(ui, valueOf(button)),
     'roll-custom-dice': () => rollCustomDice(sheet, ui, document.getElementById('custom-dice').value),
     'copy-roll': () => copyLastRoll(sheet, ui),
+    'copy-roll-log': () => {
+        copyRollLog(ui);
+        renderRoll();
+        return NOTHING_TO_SAVE;
+    },
+    'clear-roll-log': () => {
+        clearLog(ui);
+        renderRoll();
+        return NOTHING_TO_SAVE;
+    },
     'toggle-roll-options': () => {
         toggleRollOptions(ui);
         renderRoll();
