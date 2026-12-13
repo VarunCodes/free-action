@@ -4,7 +4,10 @@ import { chatCommand } from '../rolls.js';
 import { html, when } from '../html.js';
 
 const MODES = [['', 'Normal'], ['adv', 'Adv'], ['dis', 'Dis']];
-const CHAT_FORMATS = [['foundry', 'Foundry (/r)'], ['roll20', 'Roll20 (/roll)'], ['roll20t', 'Roll20 template']];
+const CHAT_FORMATS = [
+    ['foundry', 'Foundry (/r)'], ['roll20', 'Roll20 (/roll)'], ['roll20t', 'Roll20 template'],
+    ['plain', 'Plain result (for chat)'],
+];
 
 /** The roll bar, from the roll state in ui.js. isOpen(id) says whether the options panel is open. */
 export function rollBarSection(sheet, roll, isOpen) {
@@ -38,7 +41,7 @@ function rollOptions(sheet, roll, isOpen) {
     return html`
         <div class="rc">
             <div class="seg" role="group" aria-label="Roll mode">${modeButtons}</div>
-            <input id="chat-command" readonly value="${chatCommand(roll.last, sheet.vtt)}"
+            <input id="chat-command" readonly value="${chatCommand(roll.last, sheet.vtt, sheet.name)}"
                 placeholder="Chat command" aria-label="Chat command">
             <button class="pri" data-action="copy-roll"
                 ${when(!roll.last, 'disabled')}>${roll.copied ? 'Copied' : 'Copy'}</button>

@@ -75,7 +75,7 @@ export function newSheet() {
         insp: false, // Heroic Inspiration
         feats: [], // features and feats
         race: [], // racial features (species traits)
-        vtt: 'foundry', // the virtual tabletop that roll commands are written for
+        vtt: 'foundry', // the virtual tabletop that roll commands are written for, or 'plain' for the result as text
         spc: false, // Spellcasting section collapsed
         inc: false, // Inventory section collapsed
         acAuto: true, // armor class worked out from gear, instead of typed
@@ -135,7 +135,7 @@ export function cleanSheet(saved) {
         insp: asBoolean(saved.insp),
         feats: asList(saved.feats, 500).map(cleanFeature).filter(feature => feature.n),
         race: asList(saved.race, 200).map(cleanFeature).filter(feature => feature.n),
-        vtt: oneOf(saved.vtt, ['foundry', 'roll20', 'roll20t'], 'foundry'),
+        vtt: oneOf(saved.vtt, ['foundry', 'roll20', 'roll20t', 'plain'], 'foundry'),
         spc: asBoolean(saved.spc),
         inc: asBoolean(saved.inc),
         acAuto: armorClassIsWorkedOut(saved),

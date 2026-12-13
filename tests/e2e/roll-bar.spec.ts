@@ -72,6 +72,22 @@ test('the chat command follows the chosen virtual tabletop format, which is save
   });
 });
 
+test.describe('the plain result format, with the d20s rolling 14, then 3 and 20', () => {
+  // A d20 rolls 1 + floor(value × 20): 0.65 rolls 14, 0.1 rolls 3 and 0.99 rolls 20.
+  test.use({ dice: [0.65, 0.1, 0.99] });
+
+  test('gives the character, the dice as they fell and the total, and is saved', async ({ page, savedSheet }) => {
+    await openRollOptions(page);
+    await page.getByLabel('Chat format', { exact: true }).selectOption('Plain result (for chat)');
+    await expect.poll(savedSheet).toMatchObject({ vtt: 'plain' });
+    await roll(page, 'Athletics +6', 'Brakka: Athletics [14] + 6 = 20');
+    // PHB 2024: with Advantage, roll two d20s and use the higher.
+    const mode = page.getByRole('group', { name: 'Roll mode', exact: true });
+    await mode.getByRole('button', { name: 'Adv', exact: true }).click();
+    await roll(page, 'Athletics +6', 'Brakka: Athletics [3, 20] take 20 + 6 = 26 (Natural 20)');
+  });
+});
+
 test('a custom roll accepts dice and numbers, and refuses anything else', async ({ page }) => {
   await openRollOptions(page);
   const custom = page.getByLabel('Custom dice', { exact: true });

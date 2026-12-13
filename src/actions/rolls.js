@@ -116,7 +116,7 @@ function showRollError(roll, message) {
 }
 
 function copyCommand(sheet, roll) {
-    roll.copied = copyText(chatCommand(roll.last, sheet.vtt));
+    roll.copied = copyText(chatCommand(roll.last, sheet.vtt, sheet.name));
 }
 
 // The clipboard API where the browser allows it, otherwise the older copy command. True if it was copied.
