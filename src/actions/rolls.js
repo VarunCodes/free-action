@@ -5,7 +5,7 @@ import { abilityModifier, signed, proficiencyBonus, effectTotal, score, hitDie, 
 import {
     rollMode, rollD20, rollDice, customRollError, chatCommand, spellDice, weaponModifier, withModifier, NATURAL_20,
 } from '../rolls.js';
-import { writeKey } from '../storage.js';
+import { writeKey, addToRollLog, clearRollLog } from '../storage.js';
 
 /**
  * A check, save or initiative roll: a button with data-roll-label and data-roll-bonus, and data-advantage or
@@ -15,7 +15,7 @@ export function rollCheck(sheet, ui, button) {
     const { rollLabel, rollBonus, disadvantage, advantage } = button.dataset;
     rollD20Plus(ui.roll, rollLabel, Number(rollBonus), disadvantage === '1', advantage === '1');
     ui.roll.criticalHit = null;
-    copyCommand(sheet, ui.roll);
+    keepRoll(sheet, ui.roll);
 }
 
 export function rollSpellAttack(sheet, ui, index) {
@@ -24,7 +24,7 @@ export function rollSpellAttack(sheet, ui, index) {
     const bonus = proficiencyBonus(sheet) + castingModifier + effectTotal(sheet, 'sa');
     rollD20Plus(ui.roll, `${spell.n} attack`, bonus);
     ui.roll.criticalHit = ui.roll.last.critical === NATURAL_20 ? `spell-${index}` : null;
-    copyCommand(sheet, ui.roll);
+    keepRoll(sheet, ui.roll);
 }
 
 export function rollSpellEffect(sheet, ui, index) {
@@ -33,7 +33,7 @@ export function rollSpellEffect(sheet, ui, index) {
     const { dice } = spellDice(sheet, spell, slotLevel);
     const label = spell.n + (spell.r.h ? ' healing' : ' damage');
     const rolled = rollDiceAndShow(ui.roll, label, dice, ui.roll.criticalHit === `spell-${index}`);
-    if (rolled) copyCommand(sheet, ui.roll);
+    if (rolled) keepRoll(sheet, ui.roll);
     else showRollError(ui.roll, `${spell.n} has no valid dice. Use dice like 1d10 or 2d6+3; fix them in Edit.`);
     ui.roll.criticalHit = null;
 }
@@ -42,7 +42,7 @@ export function rollWeaponAttack(sheet, ui, index) {
     const item = sheet.items[index];
     rollD20Plus(ui.roll, `${item.n} attack`, proficiencyBonus(sheet) + weaponModifier(sheet, item));
     ui.roll.criticalHit = ui.roll.last.critical === NATURAL_20 ? `item-${index}` : null;
-    copyCommand(sheet, ui.roll);
+    keepRoll(sheet, ui.roll);
 }
 
 export function rollWeaponDamage(sheet, ui, index, twoHanded) {
@@ -50,7 +50,7 @@ export function rollWeaponDamage(sheet, ui, index, twoHanded) {
     const label = item.n + ' damage' + (twoHanded ? ' (two-handed)' : '');
     const dice = withModifier(twoHanded ? item.w.v : item.w.d, weaponModifier(sheet, item));
     const rolled = rollDiceAndShow(ui.roll, label, dice, ui.roll.criticalHit === `item-${index}`);
-    if (rolled) copyCommand(sheet, ui.roll);
+    if (rolled) keepRoll(sheet, ui.roll);
     else showRollError(ui.roll, `${item.n} has no valid damage dice.`);
     ui.roll.criticalHit = null;
 }
@@ -67,7 +67,7 @@ export function spendHitDie(sheet, ui) {
     sheet.hp.cur = Math.min(sheet.hp.max, sheet.hp.cur + roll.total);
     sheet.hd++;
     ui.roll.criticalHit = null;
-    copyCommand(sheet, ui.roll);
+    keepRoll(sheet, ui.roll);
 }
 
 /** A roll typed into the Custom dice box, like 2d6+3 or 1d20+1d4-1. */
@@ -77,7 +77,7 @@ export function rollCustomDice(sheet, ui, text) {
     if (error) showRollError(ui.roll, error);
     else rollDiceAndShow(ui.roll, 'Roll', text.replace(/\s/g, ''), false, true);
     ui.roll.criticalHit = null;
-    if (ui.roll.last) copyCommand(sheet, ui.roll);
+    if (ui.roll.last) keepRoll(sheet, ui.roll);
 }
 
 export function copyLastRoll(sheet, ui) {
@@ -113,6 +113,24 @@ function showRollError(roll, message) {
     roll.last = null;
     roll.error = message;
     roll.copied = false;
+}
+
+/** Copies the whole roll log, oldest first, one roll a line. */
+export function copyRollLog(ui) {
+    ui.roll.logCopied = copyText(ui.roll.log.join('\n'));
+}
+
+export function clearLog(ui) {
+    clearRollLog();
+    ui.roll.log = [];
+    ui.roll.logCopied = false;
+}
+
+// A new roll goes in the roll log, as plain text, and its chat command is copied.
+function keepRoll(sheet, roll) {
+    roll.log = addToRollLog(chatCommand(roll.last, 'plain', sheet.name));
+    roll.logCopied = false;
+    copyCommand(sheet, roll);
 }
 
 function copyCommand(sheet, roll) {

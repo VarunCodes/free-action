@@ -1,5 +1,5 @@
 // What the page keeps track of that isn't part of the character, so it isn't saved with the sheet.
-import { readKey } from './storage.js';
+import { readKey, rollLog } from './storage.js';
 
 export function createUi() {
     return {
@@ -13,6 +13,10 @@ export function createUi() {
             criticalHit: null,
             // Kept per device, not in the sheet.
             minimized: readKey('roll-min') === '1',
+            // The last rolls as plain text, oldest first (see rollLog in storage.js),
+            // and whether Copy all has just copied them.
+            log: rollLog(),
+            logCopied: false,
         },
         // The slot level picked for each spell, by its place in the list, when cast with a higher slot.
         spellSlotLevels: {},
