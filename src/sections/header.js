@@ -1,4 +1,5 @@
-// The top of the sheet: the name and a one-line summary, the Play/Edit switch and the Library button.
+// The top of the sheet: the name and a one-line summary, a switch to the other characters (when there are any),
+// the Play/Edit switch and the Library button.
 // In Edit, the character's identity fields: name, level, class, subclass, species and background.
 import { CLASS_NAMES } from '../sheet.js';
 import { knownClass, knownSpecies, speciesNames } from '../rules.js';
@@ -11,6 +12,7 @@ const HIT_DICE = [6, 8, 10, 12];
  *   customClass, customSpecies   true once Custom… is picked, until a standard one is
  *   librarySpecies               the species downloaded to the Library, or [] before the first download
  *   message                      what the last class or species change did, or ''
+ *   otherCharacters              the names of the other characters kept in this browser
  */
 export function headerSection(sheet, { editing }, ui) {
     return html`
@@ -20,9 +22,20 @@ export function headerSection(sheet, { editing }, ui) {
                 <button data-action="set-mode" data-value="play" class="${when(!editing, 'on')}">Play</button>
                 <button data-action="set-mode" data-value="edit" class="${when(editing, 'on')}">Edit</button>
             </div>
+            ${characterSwitch(sheet.name, ui.otherCharacters)}
             <button data-action="open-library">Library</button>
         </div>
         ${when(editing, () => identityFields(sheet, ui))}`;
+}
+
+// A drop-down of the characters: the open one, then the others; picking one opens it.
+function characterSwitch(openName, otherNames) {
+    if (!otherNames.length) return '';
+    const others = otherNames.map((name, index) => html`<option value="${index}">${name}</option>`);
+    return html`
+        <select id="character-picker" aria-label="Switch character" style="width:auto">
+            <option value="-1" selected>${openName}</option>${others}
+        </select>`;
 }
 
 // "Dwarf, Fighter (Champion), Level 5", leaving out whatever isn't set.

@@ -5,11 +5,12 @@ import { html } from '../html.js';
 const COLUMNS = [
     ['vitals', 'abilities', 'saves', 'skills'],
     ['inventory', 'spells'],
-    ['features', 'racialFeatures', 'notes', 'backup'],
+    ['features', 'racialFeatures', 'notes', 'characters', 'backup'],
 ];
 
 const READING_ORDER = [
-    'vitals', 'abilities', 'saves', 'skills', 'features', 'racialFeatures', 'inventory', 'spells', 'notes', 'backup',
+    'vitals', 'abilities', 'saves', 'skills', 'features', 'racialFeatures', 'inventory', 'spells', 'notes',
+    'characters', 'backup',
 ];
 
 /** The columns, from each section's markup by name: { vitals, abilities, … }. */

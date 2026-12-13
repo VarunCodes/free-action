@@ -13,7 +13,7 @@ import { inventorySection } from './sections/inventory.js';
 import { featuresSection, racialFeaturesSection } from './sections/features.js';
 import { headerSection } from './sections/header.js';
 import { vitalsSection } from './sections/vitals.js';
-import { notesSection, backupSection } from './sections/backup.js';
+import { notesSection, charactersSection, backupSection } from './sections/backup.js';
 import { rollBarSection } from './sections/rollBar.js';
 import { pageLayout } from './sections/page.js';
 import { createUi, forgetListPlaces } from './ui.js';
@@ -28,7 +28,10 @@ import {
     toggleSaveProficiency, cycleSkillProficiency, toggleSpellSlot, addSpell, removeSpell, addItem, removeItem,
     addItemEffect, removeItemEffect, toggleAttunement, addFeature, removeFeature,
 } from './actions/lists.js';
-import { loadSaved, saveSheet, snapshots, snapshot, markBackedUp, downloadSheet, readBackup } from './storage.js';
+import {
+    loadSaved, saveSheet, snapshots, snapshot, markBackedUp, downloadSheet, readBackup,
+    shelvedCharacters, putAwayAndTakeOut, deleteShelvedCharacter,
+} from './storage.js';
 let sheet = loadSaved() || newSheet();
 const ui = createUi();
 // A spell's roll settings when it has none yet (saved under short keys, renamed in a later step).
@@ -43,6 +46,10 @@ function save() {
 function replaceSheet(replacement, why) {
     snapshot(sheet, why, true);
     sheet = cleanSheet(replacement);
+    forgetTheOldSheet();
+}
+
+function forgetTheOldSheet() {
     ui.backupText = '';
     ui.backupMessage = null;
     ui.customClass = false;
@@ -69,6 +76,42 @@ function importBackup(text) {
     if (!confirm(question)) return false;
     replaceSheet(backup, 'before import');
     ui.backupMessage = { text: `Imported "${name}".` };
+    return true;
+}
+
+// Add character, Open, the character switch and Import as another character: the open character is put away under
+// Characters, and another takes its place: the one at this place in the list, or else the replacement (or a new
+// one). Returns false, changing nothing but the message, if the browser has no room to keep it.
+function openCharacter(index, replacement) {
+    const taken = putAwayAndTakeOut(sheet, index);
+    if (taken === undefined) {
+        ui.backupMessage = {
+            isError: true,
+            text: 'This browser has no room to keep another character. Download a backup, then delete one.',
+        };
+        return false;
+    }
+    sheet = cleanSheet(taken || replacement || {});
+    forgetTheOldSheet();
+    return true;
+}
+
+// Import as another character: the pasted JSON opens as another character, and the open one is kept.
+function importAsNewCharacter(text) {
+    const backup = readBackup(text);
+    if (!backup) return importBackup(text);
+    const keptName = sheet.name;
+    if (!openCharacter(-1, backup)) return false;
+    ui.backupMessage = { text: `Imported "${sheet.name}". "${keptName}" is under Characters.` };
+    return true;
+}
+
+// Delete a character from the list, after asking. It goes into the history first, so it can be restored.
+function deleteCharacter(index) {
+    const character = shelvedCharacters()[index];
+    const question = `Delete "${character?.name}"? It can be brought back from "Restore an earlier version".`;
+    if (!character || !confirm(question)) return false;
+    snapshot(cleanSheet(deleteShelvedCharacter(index)), 'deleted', true);
     return true;
 }
 
@@ -182,6 +225,7 @@ function render() {
         customSpecies: ui.customSpecies,
         librarySpecies: ui.librarySpecies,
         message: ui.headerMessage,
+        otherCharacters: shelvedCharacters().map(character => character.name),
     });
     const page = pageLayout({
         vitals: vitalsSection(sheet, view, { amount: ui.hitPointAmount }),
@@ -193,6 +237,7 @@ function render() {
         spells: spellsSection(sheet, view, { isOpen, slotFor: index => ui.spellSlotLevels[index] }),
         inventory: inventorySection(sheet, view, { isOpen, attunementRefused: ui.attunementRefused }),
         notes: notesSection(sheet),
+        characters: charactersSection(sheet.name, shelvedCharacters().map(character => character.name)),
         backup: backupSection({ backupText: ui.backupText, message: ui.backupMessage }),
     });
     document.getElementById('app').innerHTML = `${header}${page}`;
@@ -208,6 +253,9 @@ document.addEventListener('change', event => {
         ui.hitPointAmount = Math.max(0, parseInt(input.value) || 0);
     } else if (input.id === 'custom-dice') {
         ui.roll.customDice = input.value;
+    } else if (input.id === 'character-picker') {
+        if (openCharacter(Number(input.value))) save();
+        render();
     } else if (input.dataset.slotLevelFor !== undefined) {
         ui.spellSlotLevels[input.dataset.slotLevelFor] = Number(input.value);
         render();
@@ -396,6 +444,27 @@ const CLICK_ACTIONS = {
         render();
         return NOTHING_TO_SAVE;
     },
+    'import-new': () => {
+        ui.backupText = document.getElementById('backup-json').value;
+        ui.backupMessage = null;
+        if (importAsNewCharacter(ui.backupText)) return;
+        render();
+        return NOTHING_TO_SAVE;
+    },
+    'add-character': () => {
+        if (openCharacter(-1)) return;
+        render();
+        return NOTHING_TO_SAVE;
+    },
+    'open-character': button => {
+        if (openCharacter(indexOf(button))) return;
+        render();
+        return NOTHING_TO_SAVE;
+    },
+    'delete-character': button => {
+        if (deleteCharacter(indexOf(button))) render();
+        return NOTHING_TO_SAVE;
+    },
     'restore': () => restoreVersion(numberIn('earlier-version')) || NOTHING_TO_SAVE,
     'new-character': () => {
         const question = 'Start a new character? '
@@ -472,8 +541,10 @@ function exportToBox() {
 document.addEventListener('change', event => {
     if (event.target.id === 'backup-file') openBackupFile(event.target);
 });
-// Another tab saved: take its version, so this tab never writes a stale copy over it.
+// Another tab saved: take its version, so this tab never writes a stale copy over it. If it put a character
+// away or deleted one, the list under Characters is redrawn.
 window.addEventListener('storage', event => {
+    if (event.key === 'characters') render();
     if (event.key !== 'sheet' || !event.newValue) return;
     try {
         sheet = cleanSheet(JSON.parse(event.newValue));
