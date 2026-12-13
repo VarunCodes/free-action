@@ -138,13 +138,22 @@ export function customRollError(text) {
     return '';
 }
 
-// A result as a chat command for Foundry (/r), Roll20 (/roll) or a Roll20 template.
-export function chatCommand(result, format) {
+// A result as a chat command for Foundry (/r), Roll20 (/roll) or a Roll20 template, or as plain text that
+// gives the dice as they fell and the total, for pasting into a chat with a person (who: the character's name).
+export function chatCommand(result, format, who = '') {
     if (!result) return '';
     const { label, notation } = result;
+    if (format === 'plain') return plainResult(result, who);
     if (format === 'roll20t') return `&{template:default} {{name=${label}}} {{Roll=[[${notation}]]}}`;
     if (format === 'roll20') return `/roll ${notation}`;
     return `/r ${notation} # ${label}`;
+}
+
+// "Brakka: Athletics [14] + 6 = 20", with "(Natural 20)" or the like at the end.
+function plainResult({ label, detail, total, critical }, who) {
+    const speaker = who ? `${who}: ` : '';
+    const note = critical ? ` (${critical})` : '';
+    return `${speaker}${label} ${detail} = ${total}${note}`;
 }
 
 // Damage or healing dice for a spell: cantrips scale with character level, other spells with the slot
